@@ -26,6 +26,10 @@ user nobody
 persist-key
 persist-tun
 client-config-dir /etc/openvpn/ccd-ext-tcp
+# Keep CCD/username mapping for profiles issued before unique certificate CNs.
+# New certs from generate_ovpn.sh use CN=CLIENTNAME; already issued 3.0.x certs
+# may still share CN=ChangeMe, so authenticate CCD lookup by auth username.
+username-as-common-name
 
 status /var/log/openvpn/openvpn-status-external-tcp-{{ inventory_hostname | replace('.', '-') }}.log
 log-append /var/log/openvpn/external-tcp-{{ inventory_hostname | replace('.', '-') }}.log

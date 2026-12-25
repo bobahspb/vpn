@@ -33,7 +33,7 @@
 
     - name: server | Easyrsa gen-req HOSTNAME
       ansible.builtin.command:
-        cmd: "./easyrsa gen-req {{ inventory_hostname }} nopass"
+        cmd: "./easyrsa --req-cn={{ inventory_hostname }} gen-req {{ inventory_hostname }} nopass"
         chdir: /etc/openvpn/easy-rsa
         creates: "/etc/openvpn/easy-rsa/pki/private/{{ inventory_hostname }}.key"
 
