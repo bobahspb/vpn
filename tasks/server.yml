@@ -62,7 +62,7 @@
     owner: "root"
     group: "root"
     mode: "0644"
-  notify: reload systemd and restart obfs4proxy-openvpn
+  notify: restart openvpn-obfs4
 
 - name: "Prepare openvpn gate | copy obfs4proxy-openvpn.conf config"
   ansible.builtin.copy:
@@ -71,10 +71,10 @@
     owner: "root"
     group: "root"
     mode: "0600"
-  notify: reload systemd and restart obfs4proxy-openvpn
+  notify: restart obfs4proxy
 
 - name: "Prepare openvpn gate | generate obfs4_state.cert"
   ansible.builtin.command:
     cmd: "obfs4proxy-openvpn --export-cert /var/lib/obfs4proxy-ovpn/obfs4/obfs4_state.cert"
     creates: "/var/lib/obfs4proxy-ovpn/obfs4/obfs4_state.cert"
-  notify: reload systemd and restart obfs4proxy-openvpn
+  notify: restart obfs4proxy

@@ -1,0 +1,16 @@
+# Managed by Ansible role ovpn-gate.
+# log-append keeps the file descriptor open and SIGHUP restarts the tunnel,
+# so rotation must copy-and-truncate.
+/var/log/openvpn/obfs4.log
+/var/log/openvpn/client.log
+/var/log/openvpn/external-tcp-*.log {
+    daily
+    maxsize {{ ovpn_logrotate_maxsize }}
+    rotate {{ ovpn_logrotate_rotate }}
+    compress
+    delaycompress
+    copytruncate
+    missingok
+    notifempty
+    su root root
+}

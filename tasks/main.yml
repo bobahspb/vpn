@@ -29,8 +29,12 @@
       - obfs4proxy
       - whois
       - fail2ban
+      - logrotate
     state: present
     update_cache: true
+
+- name: "Prepare openvpn gate | log rotation, journald, packaged OpenVPN autostart"
+  ansible.builtin.include_tasks: "logging.yml"
 
 - name: "Prepare openvpn gate | Create obfs4-ovpn user"
   ansible.builtin.user:
@@ -48,7 +52,7 @@
     owner: "root"
     group: "root"
     mode: "0755"
-  notify: reload systemd and restart obfs4proxy-openvpn
+  notify: restart obfs4proxy
 
 - name: "Prepare openvpn gate | server-related tasks"
   ansible.builtin.include_tasks: "server.yml"
@@ -69,7 +73,7 @@
     owner: "root"
     group: "root"
     mode: "0755"
-  notify: reload systemd and restart obfs4proxy-openvpn
+  notify: restart openvpn-obfs4
 
 - name: "Prepare openvpn gate | networkd drop-in dir"
   ansible.builtin.file:
@@ -104,19 +108,61 @@
     mode: "0644"
   notify: reload sysctl for ovpn gate
 
-- name: "Prepare openvpn gate | setup systemd unit for obfs4proxy-openvpn"
+- name: "Prepare openvpn gate | setup systemd unit for obfs4proxy"
   ansible.builtin.template:
-    src: "obfs4proxy-openvpn.service.j2"
-    dest: "/etc/systemd/system/obfs4proxy-openvpn.service"
+    src: "obfs4proxy.service.j2"
+    dest: "/etc/systemd/system/obfs4proxy.service"
     owner: "root"
     group: "root"
     mode: "0644"
-  notify: reload systemd and restart obfs4proxy-openvpn
+  notify: restart obfs4proxy
   when: ovpn_gate_manage_obfs4_service | bool
 
-- name: "Prepare openvpn gate | enable and start obfs4proxy-openvpn"
+- name: "Prepare openvpn gate | setup systemd unit for OpenVPN obfs4"
+  ansible.builtin.template:
+    src: "openvpn-obfs4.service.j2"
+    dest: "/etc/systemd/system/openvpn-obfs4.service"
+    owner: "root"
+    group: "root"
+    mode: "0644"
+  notify: restart openvpn-obfs4
+  when: ovpn_gate_manage_obfs4_service | bool
+
+- name: "Prepare openvpn gate | detect legacy combined obfs unit"
+  ansible.builtin.stat:
+    path: /etc/systemd/system/obfs4proxy-openvpn.service
+  register: ovpn_legacy_obfs_unit
+  when: ovpn_gate_manage_obfs4_service | bool
+
+- name: "Prepare openvpn gate | stop legacy combined obfs unit"
   ansible.builtin.systemd:
     name: obfs4proxy-openvpn.service
+    state: stopped
+    enabled: false
+  when:
+    - ovpn_gate_manage_obfs4_service | bool
+    - ovpn_legacy_obfs_unit.stat.exists | default(false)
+
+- name: "Prepare openvpn gate | remove legacy combined obfs unit"
+  ansible.builtin.file:
+    path: /etc/systemd/system/obfs4proxy-openvpn.service
+    state: absent
+  when:
+    - ovpn_gate_manage_obfs4_service | bool
+    - ovpn_legacy_obfs_unit.stat.exists | default(false)
+
+- name: "Prepare openvpn gate | enable and start obfs4proxy"
+  ansible.builtin.systemd:
+    name: obfs4proxy.service
     enabled: true
     state: started
+    daemon_reload: true
+  when: ovpn_gate_manage_obfs4_service | bool
+
+- name: "Prepare openvpn gate | enable and start openvpn-obfs4"
+  ansible.builtin.systemd:
+    name: openvpn-obfs4.service
+    enabled: true
+    state: started
+    daemon_reload: true
   when: ovpn_gate_manage_obfs4_service | bool

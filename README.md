@@ -11,10 +11,11 @@ Deploys a two-node **obfs4 + OpenVPN** link between two gate hosts, using [obfs4
 | Component | Purpose |
 |-----------|---------|
 | **obfs4 OpenVPN** | Encrypted tunnel between the two gates (server + client); PKI under `/etc/openvpn/easy-rsa/` on `ovpn_gate[0]`; keys and CA are copied to `ovpn_gate[1]` by the role. |
-| **obfs4proxy-openvpn** | Wraps OpenVPN in obfs4; systemd unit `obfs4proxy-openvpn.service`. |
+| **obfs4proxy** | Separate `obfs4proxy.service`. If the proxy exits, systemd restarts it. |
+| **openvpn-obfs4** | OpenVPN for that tunnel. Stops and comes back with `obfs4proxy.service`. |
 | **External TCP OpenVPN** (optional) | Per-host PKI in `/etc/openvpn/easy-rsa-ext-tcp/`, listener config, `generate_ovpn.sh` for `.ovpn` bundles. |
 
-Packages (Debian/Ubuntu via `apt`): `openvpn`, `easy-rsa`, `obfs4proxy`, `whois`, `fail2ban`.
+Packages (Debian/Ubuntu via `apt`): `openvpn`, `easy-rsa`, `obfs4proxy`, `whois`, `fail2ban`, `logrotate`.
 
 ---
 
@@ -111,6 +112,19 @@ All defaults live in [`defaults/main.yaml`](defaults/main.yaml).
 | `ovpn_external_ext_tcp_cn_suffix` | `-ext-tcp` | CN suffix for server cert naming. |
 | `ovpn_generate_ovpn_default_remote` | `""` | If set, writes `/etc/openvpn/ovpn-external-remote` so `generate_ovpn.sh` can omit remote arguments. |
 
+### Logging
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ovpn_logrotate_maxsize` | `50M` | Extra size trigger for OpenVPN `log-append` files (`daily` still applies). |
+| `ovpn_logrotate_rotate` | `14` | Rotated copies to keep. |
+| `ovpn_journald_system_max_use` | `500M` | Persistent journal cap. |
+| `ovpn_journald_runtime_max_use` | `100M` | Volatile journal cap. |
+| `ovpn_journald_system_max_file_size` | `50M` | Max size of one journal file. |
+| `ovpn_journald_max_retention` | `14day` | Drop journal entries older than this. |
+
+The role writes `AUTOSTART="none"` to `/etc/default/openvpn` and reloads systemd, so the distro generator does not start `/etc/openvpn/*.conf`. Obfs4 configs stay `*.conf.obfs4`. `obfs4proxy.service` runs the proxy; `openvpn-obfs4.service` runs OpenVPN and follows the proxy. If the external TCP config is still `/etc/openvpn/<name>.conf`, the role also stops and disables `openvpn@<name>.service`.
+
 ---
 
 ## Facts set by the role
@@ -119,7 +133,7 @@ All defaults live in [`defaults/main.yaml`](defaults/main.yaml).
 |------|---------|
 | `ovpn_gate_is_server` | This host runs obfs4 OpenVPN server tasks. |
 | `ovpn_gate_is_client` | This host runs obfs4 OpenVPN client tasks. |
-| `ovpn_gate_manage_obfs4_service` | Install/enable `obfs4proxy-openvpn` on this host. |
+| `ovpn_gate_manage_obfs4_service` | Install/enable `obfs4proxy` and `openvpn-obfs4` on this host. |
 | `ovpn_obfs4_gateway_ip` / `ovpn_obfs4_client_ip` | Tunnel IPs from `ovpn_obfs4_pool_network`. |
 | `ovpn_obfs4_peer_source_ip` | Peer IP for firewall rules (auto or overridden). |
 
@@ -132,11 +146,15 @@ All defaults live in [`defaults/main.yaml`](defaults/main.yaml).
 | `/etc/openvpn/easy-rsa/` | Obfs4 OpenVPN PKI (on server host). |
 | `/etc/openvpn/server.conf.obfs4` / `client.conf.obfs4` | OpenVPN configs for obfs4. |
 | `/etc/obfs4proxy-openvpn.conf` | obfs4proxy bridge config. |
-| `/usr/local/bin/obfs4proxy-openvpn` | Wrapper script (from role `files/`). |
+| `/usr/local/bin/obfs4proxy-openvpn` | obfs4proxy supervisor (`--obfs-only`) and `--export-cert`. |
+| `/etc/systemd/system/obfs4proxy.service` | obfs4proxy unit. `Restart=always`. |
+| `/etc/systemd/system/openvpn-obfs4.service` | OpenVPN unit for the obfs4 tunnel. Stops and restarts with obfs4proxy. |
 | `/usr/local/bin/vpn-obfs-up.sh` | `up` script for obfs4 interface routing/NAT. |
 | `/etc/systemd/networkd.conf.d/10-keep-foreign-rules.conf` | Keeps foreign `ip rule`/`ip route` entries across `systemd-networkd` restarts when `ovpn_networkd_keep_foreign_rules` is true. |
 | `/etc/openvpn/easy-rsa-ext-tcp/` | External TCP VPN PKI (**per host**). |
 | `/usr/local/bin/generate_ovpn.sh` | Build `.ovpn` profiles for ext-tcp users (run as root). |
+| `/etc/logrotate.d/ovpn-gate` | Rotation for `obfs4.log`, `client.log`, `external-tcp-*.log` (`copytruncate`). |
+| `/etc/systemd/journald.conf.d/ovpn-gate.conf` | Persistent journal size and retention. |
 
 ---
 

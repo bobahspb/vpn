@@ -1,0 +1,21 @@
+[Unit]
+Description=OpenVPN for the obfs4 gate tunnel
+After=network-online.target obfs4proxy.service
+Wants=network-online.target
+BindsTo=obfs4proxy.service
+PartOf=obfs4proxy.service
+
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/test -s /run/obfs4proxy/openvpn-extra.conf
+{% if ovpn_gate_is_server | bool %}
+ExecStart=/usr/sbin/openvpn --config /etc/openvpn/server.conf.obfs4 --config /run/obfs4proxy/openvpn-extra.conf
+{% elif ovpn_gate_is_client | bool %}
+ExecStart=/usr/sbin/openvpn --config /etc/openvpn/client.conf.obfs4 --config /run/obfs4proxy/openvpn-extra.conf
+{% endif %}
+Restart=on-failure
+RestartSec=5s
+StartLimitIntervalSec=0
+
+[Install]
+WantedBy=multi-user.target
