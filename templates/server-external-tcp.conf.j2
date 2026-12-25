@@ -26,10 +26,9 @@ user nobody
 persist-key
 persist-tun
 client-config-dir /etc/openvpn/ccd-ext-tcp
-# easy-rsa 3.0.x in batch mode signs every certificate with the same CN
-# (EASYRSA_REQ_CN default "ChangeMe"), so per-client CCD lookup by CN never matches
-# and pushed routes are lost. Match clients by their auth username instead; this also
-# avoids the duplicate-cn collision when several users share that default CN.
+# Keep CCD/username mapping for profiles issued before unique certificate CNs.
+# New certs from generate_ovpn.sh use CN=CLIENTNAME; already issued 3.0.x certs
+# may still share CN=ChangeMe, so authenticate CCD lookup by auth username.
 username-as-common-name
 
 status /var/log/openvpn/openvpn-status-external-tcp-{{ inventory_hostname | replace('.', '-') }}.log

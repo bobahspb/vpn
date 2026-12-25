@@ -89,6 +89,12 @@
     mode: "0644"
   when: ovpn_networkd_keep_foreign_rules | bool
 
+- name: "Prepare openvpn gate | remove foreign-rules drop-in when disabled"
+  ansible.builtin.file:
+    path: "/etc/systemd/networkd.conf.d/10-keep-foreign-rules.conf"
+    state: absent
+  when: not (ovpn_networkd_keep_foreign_rules | bool)
+
 - name: "Prepare openvpn gate | copy sysctl config"
   ansible.builtin.copy:
     src: "60-sysctl-ovpn.conf"

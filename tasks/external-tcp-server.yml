@@ -112,7 +112,7 @@
 
 - name: "Prepare openvpn gate | external TCP server | gen-req listener (ext-tcp PKI)"
   ansible.builtin.command:
-    cmd: "./easyrsa gen-req {{ ovpn_external_listener_cn }} nopass"
+    cmd: "./easyrsa --req-cn={{ ovpn_external_listener_cn }} gen-req {{ ovpn_external_listener_cn }} nopass"
     chdir: /etc/openvpn/easy-rsa-ext-tcp
     creates: "/etc/openvpn/easy-rsa-ext-tcp/pki/private/{{ ovpn_external_listener_cn }}.key"
   when: ovpn_external_enable | bool

@@ -95,6 +95,7 @@ All defaults live in [`defaults/main.yaml`](defaults/main.yaml).
 | `ovpn_up_masquerade_obfs4_comment` | *(see defaults)* | iptables comment fragments. |
 | `ovpn_up_masquerade_obfs4_forward_comment` | *(see defaults)* | iptables FORWARD comment fragment. |
 | `ovpn_up_masquerade_default_comment_prefix` | *(see defaults)* | iptables comment prefix. |
+| `ovpn_networkd_keep_foreign_rules` | `true` | Install `/etc/systemd/networkd.conf.d/10-keep-foreign-rules.conf` so `systemd-networkd` keeps policy rules and routes created outside networkd (`ManageForeignRoutingPolicyRules=no`, `ManageForeignRoutes=no`). Needed because `vpn-obfs-up.sh` adds `from <ext-pool> lookup <table>` and `persist-tun` does not re-run the up script after a networkd restart. This drop-in is host-wide. Set `false` to remove the file. If the rule is already gone, re-run the up script or restart the obfs4 tunnel. |
 
 ### External TCP OpenVPN (per host)
 
@@ -133,6 +134,7 @@ All defaults live in [`defaults/main.yaml`](defaults/main.yaml).
 | `/etc/obfs4proxy-openvpn.conf` | obfs4proxy bridge config. |
 | `/usr/local/bin/obfs4proxy-openvpn` | Wrapper script (from role `files/`). |
 | `/usr/local/bin/vpn-obfs-up.sh` | `up` script for obfs4 interface routing/NAT. |
+| `/etc/systemd/networkd.conf.d/10-keep-foreign-rules.conf` | Keeps foreign `ip rule`/`ip route` entries across `systemd-networkd` restarts when `ovpn_networkd_keep_foreign_rules` is true. |
 | `/etc/openvpn/easy-rsa-ext-tcp/` | External TCP VPN PKI (**per host**). |
 | `/usr/local/bin/generate_ovpn.sh` | Build `.ovpn` profiles for ext-tcp users (run as root). |
 
@@ -146,7 +148,7 @@ On each gate, after deploy:
 sudo /usr/local/bin/generate_ovpn.sh CLIENTNAME
 ```
 
-This uses that host’s ext-tcp PKI only. See script header in [`files/generate_ovpn.sh`](files/generate_ovpn.sh) for password handling, `OVPN_PORT`, and remote detection.
+This uses that host’s ext-tcp PKI only. The client certificate CN is set to `CLIENTNAME`. The server still has `username-as-common-name`, so profiles issued earlier with CN `ChangeMe` keep matching CCD by login. See script header in [`files/generate_ovpn.sh`](files/generate_ovpn.sh) for password handling, `OVPN_PORT`, and remote detection.
 
 ---
 

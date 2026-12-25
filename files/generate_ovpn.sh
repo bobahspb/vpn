@@ -103,7 +103,9 @@ export EASYRSA_BATCH=1
 cd "$EASYRSA_DIR"
 
 if [[ ! -f "$PKI/private/${CLIENTNAME}.key" ]]; then
-  ./easyrsa gen-req "$CLIENTNAME" nopass
+  # easy-rsa 3.0.x in batch mode otherwise sets CN=ChangeMe; --req-cn keeps CN=CLIENTNAME
+  # on 3.0.x and is accepted by 3.1+/3.2+ as well.
+  ./easyrsa --req-cn="$CLIENTNAME" gen-req "$CLIENTNAME" nopass
 fi
 if [[ ! -f "$PKI/issued/${CLIENTNAME}.crt" ]]; then
   ./easyrsa sign-req client "$CLIENTNAME"
