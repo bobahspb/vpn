@@ -1,0 +1,22 @@
+[Unit]
+Description=obfs4proxy for the OpenVPN gate tunnel
+After=network-online.target
+Wants=network-online.target
+Before=openvpn-obfs4.service
+Wants=openvpn-obfs4.service
+
+[Service]
+Type=notify
+NotifyAccess=all
+RuntimeDirectory=obfs4proxy
+{% if ovpn_obfs4_peer_source_ip | default('') | length > 0 %}
+ExecStartPre=/usr/sbin/iptables -I INPUT -s {{ ovpn_obfs4_peer_source_ip }} -j ACCEPT
+ExecStopPost=-/usr/sbin/iptables -D INPUT -s {{ ovpn_obfs4_peer_source_ip }} -j ACCEPT
+{% endif %}
+ExecStart=/usr/local/bin/obfs4proxy-openvpn --obfs-only
+Restart=always
+RestartSec=5s
+StartLimitIntervalSec=0
+
+[Install]
+WantedBy=multi-user.target

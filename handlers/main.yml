@@ -3,9 +3,16 @@
   ansible.builtin.command:
     cmd: "sysctl -p /etc/sysctl.d/60-sysctl-ovpn.conf"
 
-- name: reload systemd and restart obfs4proxy-openvpn
+- name: restart obfs4proxy
   ansible.builtin.systemd:
-    name: obfs4proxy-openvpn.service
+    name: obfs4proxy.service
+    daemon_reload: true
+    state: restarted
+  when: ovpn_gate_manage_obfs4_service | default(false) | bool
+
+- name: restart openvpn-obfs4
+  ansible.builtin.systemd:
+    name: openvpn-obfs4.service
     daemon_reload: true
     state: restarted
   when: ovpn_gate_manage_obfs4_service | default(false) | bool
@@ -16,3 +23,16 @@
     daemon_reload: true
     state: restarted
   when: ovpn_external_enable | default(false) | bool
+
+- name: restart systemd-journald
+  ansible.builtin.systemd:
+    name: systemd-journald.service
+    state: restarted
+
+- name: vacuum systemd journal
+  ansible.builtin.command:
+    cmd: >-
+      journalctl
+      --vacuum-size={{ ovpn_journald_system_max_use }}
+      --vacuum-time={{ ovpn_journald_max_retention }}
+  changed_when: false

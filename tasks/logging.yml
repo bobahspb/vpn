@@ -1,0 +1,114 @@
+---
+- name: "Prepare openvpn gate | OpenVPN log directory"
+  ansible.builtin.file:
+    path: /var/log/openvpn
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "Prepare openvpn gate | logrotate snippet for OpenVPN log-append files"
+  ansible.builtin.template:
+    src: logrotate-ovpn-gate.j2
+    dest: /etc/logrotate.d/ovpn-gate
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/logrotate -d %s
+
+- name: "Prepare openvpn gate | detect packaged OpenVPN logrotate snippet"
+  ansible.builtin.stat:
+    path: /etc/logrotate.d/openvpn
+  register: ovpn_packaged_logrotate
+
+- name: "Prepare openvpn gate | read packaged OpenVPN logrotate snippet"
+  ansible.builtin.slurp:
+    src: /etc/logrotate.d/openvpn
+  register: ovpn_packaged_logrotate_body
+  when: ovpn_packaged_logrotate.stat.exists
+
+- name: "Prepare openvpn gate | refuse overlapping OpenVPN logrotate globs"
+  ansible.builtin.fail:
+    msg: >-
+      /etc/logrotate.d/openvpn matches /var/log/openvpn/*.log and would duplicate
+      obfs4.log, client.log and external-tcp-*.log. logrotate aborts on duplicate
+      entries. Narrow or remove that snippet, then re-run.
+  when:
+    - ovpn_packaged_logrotate.stat.exists
+    - ovpn_packaged_logrotate_body.content is defined
+    - (ovpn_packaged_logrotate_body.content | b64decode) is search('/var/log/openvpn/\*\.log')
+
+- name: "Prepare openvpn gate | journald drop-in directory"
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: "Prepare openvpn gate | persistent journal directory"
+  ansible.builtin.file:
+    path: /var/log/journal
+    state: directory
+    owner: root
+    group: systemd-journal
+    mode: "2755"
+  notify:
+    - restart systemd-journald
+    - vacuum systemd journal
+
+- name: "Prepare openvpn gate | journald size and retention limits"
+  ansible.builtin.template:
+    src: journald-ovpn-gate.conf.j2
+    dest: /etc/systemd/journald.conf.d/ovpn-gate.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - restart systemd-journald
+    - vacuum systemd journal
+
+- name: "Prepare openvpn gate | disable packaged OpenVPN autostart"
+  ansible.builtin.blockinfile:
+    path: /etc/default/openvpn
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+    marker: "# {mark} ANSIBLE MANAGED ovpn-gate"
+    insertafter: EOF
+    block: |
+      AUTOSTART="none"
+  register: ovpn_packaged_autostart
+
+- name: "Prepare openvpn gate | reload systemd so the OpenVPN generator drops AUTOSTART units"
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: ovpn_packaged_autostart.changed
+
+- name: "Prepare openvpn gate | distro unit name for the external TCP config"
+  ansible.builtin.set_fact:
+    ovpn_external_distro_instance: "{{ _ovpn_distro_instance }}"
+  vars:
+    _ovpn_distro_matches: >-
+      {{
+        ovpn_external_enable | bool
+        and (ovpn_external_server_conf_path is match('^/etc/openvpn/[^/]+\.conf$'))
+      }}
+    _ovpn_distro_instance: >-
+      {{
+        _ovpn_distro_matches | bool | ternary(
+          'openvpn@' ~ (ovpn_external_server_conf_path | basename | regex_replace('\.conf$', '')) ~ '.service',
+          ''
+        )
+      }}
+
+- name: "Prepare openvpn gate | stop packaged OpenVPN instance for the external TCP config"
+  ansible.builtin.systemd:
+    name: "{{ ovpn_external_distro_instance }}"
+    state: stopped
+    enabled: false
+  when: ovpn_external_distro_instance | length > 0
+
+- name: "Prepare openvpn gate | apply journald handlers"
+  ansible.builtin.meta: flush_handlers
